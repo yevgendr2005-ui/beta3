@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dark Forest Survival 3D</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
+</head>
+
+<body>
+    <!-- У списку вкладок меню -->
+    <button class="tab-btn" data-page="page-online">ОНЛАЙН</button>
+
+    <!-- Сторінка створення та пошуку кімнати -->
+    <div id="page-online" class="menu-page">
+        <h3>СТВОРИТИ КІМНАТУ (МАКС. 3 ГРАВЦІ)</h3>
+        <input id="room-name-input" type="text" placeholder="Назва кімнати" />
+        <input id="room-pass-input" type="password" placeholder="Пароль (необов'язково)" />
+        <button id="create-room-btn" type="button">Створити кімнату</button>
+
+        <hr />
+
+        <h3>ЗНАЙТИ КІМНАТУ</h3>
+        <input id="join-room-pass-input" type="password" placeholder="Пароль для входу" />
+        <button id="refresh-rooms-btn" type="button">Оновити список</button>
+        <div id="rooms-list"></div>
+
+        <div id="active-room-panel" class="hidden">
+            <h4 id="active-room-title"></h4>
+            <ul id="room-players-list"></ul>
+            <button id="start-room-match-btn" type="button" class="hidden">Почати грати</button>
+            <button id="leave-room-btn" type="button">Вийти з кімнати</button>
+        </div>
+    </div>
+
+    <!-- У HUD (#ui) -->
+    <div>BANDAGES [4]: <span id="bandage-count">1</span> | KEY [G]: Передати предмет</div>
+    <div>ROOM: <span id="online-status-badge">SOLO</span></div>
+    <!-- Повноцінна вступна заставка у стилі горору -->
+    <div id="intro-cutscene" class="intro-cutscene">
+        <div class="intro-vignette"></div>
+        <div class="intro-text-box">
+            <div id="intro-line-1" class="intro-line">MROCZNY LAS NIE WYBACZA...</div>
+            <div id="intro-line-2" class="intro-subline">Ktoś już tu wszedł. Nikt nie wyszedł.</div>
+        </div>
+        <button id="skip-intro-btn" class="skip-intro-btn">POMIŃ INTRO</button>
+    </div>
+
+    <!-- Верхній індикатор напрямку появи зомбі -->
+    <div id="top-spawn-alert" class="top-spawn-alert"></div>
+
+    <!-- Ігровий HUD -->
+    <div id="ui" class="hidden">
+        <div class="hud-panel">
+            <div>HP: <span id="health">5/5</span></div>
+            <div>Weapon: <span id="current-weapon">BLASTER (1)</span></div>
+            <div>Grenades: <span id="grenade-count">0</span></div>
+            <div>Flashlight (F): <span id="flashlight-status">OFF</span></div>
+            <div>Phase: <span id="phase-indicator">1 / 5</span></div>
+            <div>Zombies Killed: <span id="kills">0</span></div>
+            <div>Time: <span id="timer">00:00</span></div>
+
+            <div class="stamina-container">
+                <span>STAMINA</span>
+                <div class="stamina-bar-bg">
+                    <div id="stamina-bar"></div>
+                </div>
+            </div>
+
+            <button id="music-toggle-btn" class="hud-btn">🔊 MUSIC: ON (M)</button>
+            <button id="back-to-menu-btn" class="hud-btn">☰ MENU</button>
+        </div>
+        <div id="crosshair">+</div>
+    </div>
+
+    <!-- Повноекранна вставка зміни фази польською -->
+    <div id="phase-banner" class="phase-banner hidden">
+        <div class="phase-content">
+            <div class="phase-warning">UWAGA!!!!</div>
+            <div id="phase-title" class="phase-title">FAZA 1 / 5</div>
+            <div id="phase-subtitle" class="phase-subtitle">Powolne przebudzenie w lesie...</div>
+        </div>
+    </div>
+
+    <!-- Головне меню з навігацією по вкладках / сторінках -->
+    <div id="main-menu" class="menu-screen hidden">
+        <div class="menu-layout">
+            <!-- Ліва панель: анімована кнопка запуску та навігація по сторінках -->
+            <div class="menu-sidebar">
+                <div class="menu-brand">DARK FOREST</div>
+                <button id="play-game-btn" class="menu-play-btn">▶ URUCHOM GRĘ</button>
+
+                <nav class="menu-tabs">
+                    <button class="tab-btn active" data-page="page-overview">GŁÓWNA</button>
+                    <button class="tab-btn" data-page="page-controls">STEROWANIE</button>
+                    <button class="tab-btn" data-page="page-developer">TWÓRCA</button>
+                </nav>
+            </div>
+
+            <!-- Права частина: змінні сторінки -->
+            <div class="menu-pages">
+                <!-- Сторінка 1: Головна та рекорди -->
+                <section id="page-overview" class="menu-page active">
+                    <h1 class="glitch-title">DARK FOREST: SURVIVAL</h1>
+                    <p class="subtitle">Ciemny las skrywa coś znacznie gorszego niż mrok...</p>
+                    <p class="hint-line">Uciekaj do chaty, zbierz granat w 3. slocie i używaj latarki (F).</p>
+
+                    <div id="leaderboard-preview" class="leaderboard-box">
+                        <h3>Top Survivors</h3>
+                        <ul id="high-scores-list"></ul>
+                    </div>
+                </section>
+
+                <!-- Сторінка 2: Керування, сенса та яскравість -->
+                <section id="page-controls" class="menu-page">
+                    <h2>STEROWANIE I USTAWIENIA</h2>
+                    <div class="controls-list">
+                        <p><b>W A S D</b> — Ruch</p>
+                        <p><b>Shift</b> — Szybki bieg (zużywa staminę)</p>
+                        <p><b>Spacja</b> — Skok (szybsza ucieczka)</p>
+                        <p><b>F</b> — Latarka (rozproszone światło przed sobą)</p>
+                        <p><b>1 / 2 / 3</b> — Blaster / Pięści / Granat (wybuch po 2s)</p>
+                        <p><b>M</b> — Włącz / wyłącz muzykę</p>
+                    </div>
+
+                    <div class="sliders-box">
+                        <div class="slider-row">
+                            <label for="sens-slider">Czułość myszy (Sensa): <span id="sens-value">1.00</span></label>
+                            <input id="sens-slider" type="range" min="0.2" max="2.5" step="0.05" value="1.0">
+                        </div>
+
+                        <div class="slider-row">
+                            <label for="brightness-slider">Jasność gry: <span id="brightness-value">100%</span></label>
+                            <input id="brightness-slider" type="range" min="55" max="145" step="5" value="100">
+                        </div>
+
+                        <button id="reset-settings-btn" class="secondary-btn">DOMYŚLNE USTAWIENIA</button>
+                    </div>
+                </section>
+
+                <!-- Сторінка 3: Інформація про розробника польською мовою -->
+                <section id="page-developer" class="menu-page">
+                    <h2>INFORMACJE O TWÓRCY</h2>
+                    <div class="dev-card">
+                        <p class="dev-highlight">Wykonane przez ucznia z Radomia: <b>Drozhzhin Yevhenii</b></p>
+                        <p>Projekt: <b>Dark Forest Survival 3D</b> (Three.js + Web Audio API).</p>
+                        <p>Własny system faz, nieprzewidywalne AI zombie, fizyka skoku, chatka z drzwiami oraz efekty atmosferyczne.</p>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <!-- Екран програшу -->
+    <div id="game-over" class="screen-overlay hidden">
+        <h1 class="death-title">YOU DIED</h1>
+        <p>The forest claimed you.</p>
+        <p>Final Score (Kills): <span id="final-score">0</span></p>
+        <p>Time Survived: <span id="final-time">00:00</span></p>
+        <p class="redirect-notice">Powrót do menu za <span id="redirect-timer">4</span>s...</p>
+
+        <div class="leaderboard-section">
+            <h3>Leaderboard History</h3>
+            <ul id="game-over-scores"></ul>
+        </div>
+
+        <button id="restart-btn">MAIN MENU NOW</button>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>
